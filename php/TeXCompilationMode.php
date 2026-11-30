@@ -48,8 +48,24 @@ enum TeXCompilationMode: string {
       self::LATEX       => "",                 
       self::PDFLATEX    => "",             
       self::XELATEX     => "",               
-      self::RAW         => "",                   
+      self::RAW         => "",
     };
   }
+
+  /**
+   * Tells whether this mode combines the source with a precompiled format file (.fmt) of the template.
+   *
+   * @return bool true for the PC_* modes, false for modes without precompilation
+   */
+  public function isPrecompiled () : bool {
+    return match ($this) {                                // match throws UnhandledMatchError if a case is missing
+      self::PC_LATEX, self::PC_PDFLATEX, self::PC_XELATEX => true,           // precompiled preamble
+      self::LATEX, self::PDFLATEX, self::XELATEX, self::RAW => false,        // template without precompilation, or no template at all
+    };
+  }
+
+
+
+  
 
 }

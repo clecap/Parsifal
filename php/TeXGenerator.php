@@ -9,7 +9,7 @@ require_once ("TeXCompilationMode.php");
 class TeXGenerator {
 
 
-/** generate stuff to be placed into the preamble (before begin{document}) but at the end of the preamble
+/** generate stuff to be placed into the preamble (before begin{document}) 
  *  this is of particular importance for those parts of the preamble which cannot be precompiled or which we want to add dynamically
  */
 
@@ -29,11 +29,6 @@ public static function generateEndPreambleStuff ($ar, $tag) {
   else if ( array_key_exists ( "babel", $ar ) )  { $stuff = $stuff."\\usepackage[shorthands=off,".$ar["babel"]."]{babel}";  }
   else if ( array_key_exists ( "en",    $ar ) )  { $stuff = $stuff."\\usepackage[shorthands=off,english]{babel}";           }
   else                                           { $stuff = $stuff."\\usepackage[shorthands=off,english]{babel}";           }
-
-
-
-
-
 
   // MINTED
   $light = array ("manny", "rrt", "perldoc", "borland", "colorful", "murphy", "vs", "trac", "tango", "autumn", "bw", "emacs", "pastie", "friendly");
@@ -118,7 +113,7 @@ EOD;
 /* generate tex code to be placed after the preamble (ie. after \begin{document}) but before the true content
  * This code portion also conrtols the substitution process
  */
-public static function generateBeforeContentStuff ($ar, $tag) {
+public static function generateBeforeContentStuff ($ar, $tag, $insertedContent) {
   $stuff    = "";  // collects what we are going to return 
   $variants = "";
   
@@ -144,9 +139,9 @@ public static function generateBeforeContentStuff ($ar, $tag) {
   // minipage is used to hold the page width stable. without it we also get some indentation artifacts with enumitem.
 
   switch ($tag) {
-    case "amsmath":   $stuff = $config."\\begin{document}"."\\begin{minipage}[]{".$size."}\\myInitialize\\relax ".MAGIC_LINE."\\end{minipage}\\end{document}"; break;
-    case "tex":       $stuff = MAGIC_LINE; break;
-    case "beamer":    $stuff = "\\begin{document} ".MAGIC_LINE."\\end{document}"; break;
+    case "amsmath":   $stuff = $config."\\begin{document}"."\\begin{minipage}[]{".$size."}\\myInitialize\\relax ". $insertedContent ."\\end{minipage}\\end{document}"; break;
+    case "tex":       $stuff = $insertedContent ; break;
+    case "beamer":    $stuff = "\\begin{document} ". $insertedContent."\\end{document}"; break;
   }
 
   $stuff = $variants . $stuff;
@@ -185,63 +180,30 @@ public static function generateTex ( string $rawContent, string $tag, TeXCompila
   // the <preamble> of the page affects the looks as well; only mixed in when present, so hashes (and cached renders) of snippets without preamble stay unchanged
   if ($parserPreamble !== "") { $hash = md5 ($hash . "\0preamble\0" . $parserPreamble); }
 
+
+
   $resultFile = "$CACHE_PATH{$hash}_".$mode->value.".tex";                // name of the result file which will be fed into the respective tex processor
 
+  if ( $mode->isPrecompiled() ) {                                         // the mode is using precompilation
+    
+    $fmt        = $mode->getFormatPath() . $tag;                          // format file name without extension .fmt; path from the mode already ends in a slash // TODO: $tag really????
+    // TODO: reconstrct must be adjusted as well 
 
-
-
-  switch ($mode) {
-    case TeXCompilationMode::PC_LATEX:                                          // we use a precompilation made for the latex processor     
-      $fmt        = $mode->getFormatPath() . $tag;                              // format file name without extension .fmt; path from the mode already ends in a slash
-
-      if (!file_exists ("$fmt.fmt")) { Parsifal::reconstructFormat ("ParsifalTemplate/$tag");}
-      ASSERT_FILE ("$fmt.fmt");    
-      $endPreambleStuff   = TeXGenerator::generateEndPreambleStuff ($ar, $tag) . $parserPreamble;
-      $beforeContentStuff = TeXGenerator::generateBeforeContentStuff ($ar, $tag);
-      $template =  ($fc ? "%&$fmt\n" : "").$endPreambleStuff.$beforeContentStuff;      // build the template
-      break;
-
-    case TeXCompilationMode::PC_PDFLATEX:                                       // we use a precompilation made for the pdflatex processor
-      $fmt        = $mode->getFormatPath() . $tag;                              //  format file name  without extension .fmt  example:   /var/www/html/wiki-dir/extensions/Parsifal/php/../formats_pdflatex/amsmath
-   
-      if (!file_exists ("$fmt.fmt")) { Parsifal::reconstructFormat ("ParsifalTemplate/$tag");}
-      ASSERT_FILE ("$fmt.fmt");
-      $endPreambleStuff   = "%%% generateEndPreambleStuff\n " . TeXGenerator::generateEndPreambleStuff ($ar, $tag) . $parserPreamble;
-      $beforeContentStuff = "%%% generateBeforecontentStuff\n " . TeXGenerator::generateBeforeContentStuff ($ar, $tag);
-      $template =   "%&$fmt\n" .$endPreambleStuff.$beforeContentStuff;   
-      break;
-
-    case TeXCompilationMode::LATEX:     throw new Exception ("generateTex: not yet implemented mode {$mode->value}");
-
-    case TeXCompilationMode::PDFLATEX:  throw new Exception ("generateTex: not yet implemented mode {$mode->value}");
-
-    case TeXCompilationMode::RAW:
-      $template = "";                  // we do not have a template at all, we only use raw tex contents of the tag
-      $fmt="EMPTY";
-      break;
-
-
-    default:  
-      throw new Exception ("generateTex: received illegal mode {$mode->value}");
-  }
-
-
-  TeXProcessor::debugLog ("generateTex: found fmt=$fmt  resultFile=$resultFile \n");   
-
-  if ($template != "") { // we have a template: Inject document into the template
-    if (strpos ($template, MAGIC_LINE) == FALSE)   {
-      $msg = "generateTex: could not find MAGIC_LINE in template file " . $templateFileName . "\nFor more information see logfile at " .LOG_PATH. "\n";
-      self::debugLog ($msg);
-      self::debugLog ("---------Template:\n" .$template. "\n-----END-----\nMAGIC_LINE IS:\n\n" . MAGIC_LINE . "\n\n");
-      throw new Exception ($msg); 
-    }  // check for MAGIC_LINE in template
-
+    if (!file_exists ("$fmt.fmt")) { Parsifal::reconstructFormat ("ParsifalTemplate/$tag");}
+    ASSERT_FILE ("$fmt.fmt");
+  
     $markerStart = "\\typeout{" . ERROR_PARSER_START . "}";  // form a marker which helps the error parser in the log file detect the beginning of the document
     $markerEnd   = "\\typeout{" . ERROR_PARSER_END   . "}";  // form a marker which helps the error parser in the log file detect the beginning of the document
 
-    $text = str_replace ( MAGIC_LINE, $markerStart.$rawContent.$markerEnd, $template);     // replace the MAGIC_LINE by the current input; maximally one replacement
+    $text =    "%&$fmt\n" 
+                 . "%%% generateEndPreambleStuff\n " . TeXGenerator::generateEndPreambleStuff ($ar, $tag) 
+                 . $parserPreamble 
+                 . "%%% generateBeforecontentStuff\n " . TeXGenerator::generateBeforeContentStuff ($ar, $tag, $markerStart . $rawContent . $markerEnd);
+      
   }
-  else {$text = $rawContent;}
+  else { $text = $rawContent; }                                                               // the mode is not using precompilation but is raw
+
+  TeXProcessor::debugLog ("generateTex: found fmt=$fmt  resultFile=$resultFile \n");   
 
   // write the tex file
   if ( $fileObject = fopen( $resultFile, 'w') ) { fwrite($fileObject, $text);  fclose($fileObject); } else { throw new Exception ("generateTex: error writing result file $resultFile " ); }
