@@ -8,8 +8,7 @@
 
 
 
-const LATEX_BINARY      = "latex";
-const PDFLATEX_BINARY   = "pdflatex";                                                // path to pdflatex executable;
+
 
 /** PATH must include normal Linux path (such as sed, uname, mkdir, rm and possibly more) and path to pdflatex */
 const PATH              = "/usr/local/bin:/usr/bin:/bin:/bin";
@@ -53,13 +52,23 @@ const ERROR_PARSER_END   = "END-MARKER-TYPED-OUT-FOR-ERROR-PARSER";
 // texmf.cnf settings passed on every TeX command line: one message per log line (no wrapping at column 79) for the error parser, and wide error context; TeX requires error_line < 256 and half_error_line <= error_line - 15
 const TEX_LOG_OPTIONS  = " -cnf-line=max_print_line=1000 -cnf-line=error_line=254 -cnf-line=half_error_line=238 ";
 
-const LATEX_COMMAND    =  LATEX_BINARY . TEX_LOG_OPTIONS . "  --interaction=nonstopmode  -file-line-error-style  ";
-const PDFLATEX_COMMAND =  PDFLATEX_BINARY . TEX_LOG_OPTIONS . " --interaction=nonstopmode -file-line-error-style ";
+const LATEX_BINARY      = "latex";
+const PDFLATEX_BINARY   = "pdflatex";                                               
+const XELATEX_BINARY    = "xelatex";
+const TEX_BINARY        = "tex";
+
+
+const LATEX_COMMAND    =  LATEX_BINARY    . TEX_LOG_OPTIONS . " --interaction=nonstopmode  -file-line-error-style ";
+const PDFLATEX_COMMAND =  PDFLATEX_BINARY . TEX_LOG_OPTIONS . " --interaction=nonstopmode  -file-line-error-style ";
+const XELATEX_COMMAND  =  XELATEX_BINARY  . TEX_LOG_OPTIONS . " --interaction=nonstopmode  -file-line-error-style ";
+const TEX_COMMAND      =  TEX_BINARY      . TEX_LOG_OPTIONS . " --interaction=nonstopmode  -file-line-error-style ";
 
 
 /*** System dependent components used in the filesystem path for php ***/
 const LATEX_FORMAT_PATH    =  __DIR__."/../formats_latex/";     
 const PDFLATEX_FORMAT_PATH =  __DIR__."/../formats_pdflatex/";     
+const XELATEX_FORMAT_PATH  =  __DIR__."/../formats_xelatex/";  
+
 const PY_PATH              =  __DIR__."/../py/";                                             // path to the directory containing python scripts
 
 

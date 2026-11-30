@@ -5,15 +5,37 @@
  * especially regarding the manner how precompiled preambles are added
       PC_LATEX      combine with a precompiled version of the template to be used in the latex processor
       PC_PDFLATEX   combine with a precompiled version of the template to be used in the pdflatex processor
+      PC_XELATEX    combine with a precompiled version of the template to be used in the xelatex processor
       LATEX         combine with a template but without assuming precompilation, to be used with latex processor
       PDFLATEX      combine with a template but without assuming precompilation, to be used with pdflatex processor
+      XELATEX       combine with a template but without assuming precompilation, to be used with xelatex processor
       RAW           do not combine with any precompile or not precompiled template at all, use the raw user input
  * 
  */
 enum TeXCompilationMode: string {
   case PC_LATEX      = 'pc_latex';
   case PC_PDFLATEX   = 'pc_pdflatex';
+  case PC_XELATEX    = 'pc_xelatex';
   case LATEX         = 'latex';
   case PDFLATEX      = 'pdflatex';
+  case XELATEX       = 'xelatex';  
   case RAW           = 'raw';
+
+  /**
+   * Returns the shell command (binary plus options) used to compile a TeX file in this mode.
+   * Constants LATEX_COMMAND and PDFLATEX_COMMAND are defined in config/config.php; XELATEX_COMMAND is not yet defined there.
+   *
+   * @return string command prefix; the caller appends further options and the TeX file name
+   */
+  public function getCommand () : string {
+    return match ($this) {                                // match throws UnhandledMatchError if a case is missing
+      self::PC_LATEX    => LATEX_COMMAND,                 // precompiled preamble, latex processor
+      self::PC_PDFLATEX => PDFLATEX_COMMAND,              // precompiled preamble, pdflatex processor
+      self::PC_XELATEX  => XELATEX_COMMAND,               // precompiled preamble, xelatex processor   TODO: define XELATEX_COMMAND in config.php
+      self::LATEX       => LATEX_COMMAND,                 // template without precompilation, latex processor
+      self::PDFLATEX    => PDFLATEX_COMMAND,              // template without precompilation, pdflatex processor
+      self::XELATEX     => XELATEX_COMMAND,               // template without precompilation, xelatex processor   TODO: define XELATEX_COMMAND in config.php
+      self::RAW         => TEX_COMMAND,                   // raw user input without template
+    };
+  }
 }

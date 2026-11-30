@@ -38,7 +38,7 @@ class Parsifal {                                  // glue class of the extension
     }
 
     // for every tag in TAGS implement a Latex-like parser hook; MediaWiki does not pass the tag name to the hook, so the arrow function supplies it
-    foreach ( ["amsmath", "tex", "beamer"] as $tag) { 
+    foreach ( ["amsmath", "tex", "beamer", "xelatex"] as $tag) { 
       $parser->setHook ($tag, fn ($in, $ar, $parser, $frame) => Parsifal::texTag ($tag, $in, $ar, $parser, $frame)); 
     }
 

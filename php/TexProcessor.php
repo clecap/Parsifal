@@ -102,6 +102,8 @@ public static function renderPreamble ($in, $ar, $parser, $frame) {
 public static function lazyRender ($in, $ar, $tag, $parser, $frame) {
   global $wgServer, $wgScriptPath, $wgAllowVerbose;
 
+  $ret = "<!-- DEFAULT VALUE just for declaration inside of php, should be overwritten -->";
+
   $VERBOSE                 = true && $wgAllowVerbose;   // $VERBOSE = false && $wgAllowVerbose;
 
   $errorInformation = "";       // string which will be displayed as collected error information for the user in the UI
@@ -115,37 +117,31 @@ public static function lazyRender ($in, $ar, $tag, $parser, $frame) {
  
   // NOW we determine the mode:
   $mode = TeXCompilationMode::PC_PDFLATEX;                                                    // definition of the variable for the higher scope and initialization to the usual default
-  if ($tag == "tex")           { $mode = TeXCompilationMode::RAW;}                            // overwrite in specific cases
-  $modeString = $mode->value;                                                                 // mode as string is needed for file name construction
+  if ($tag == "tex")           { $mode = TeXCompilationMode::RAW;}                            // overwrite in specific cases; file names below use $mode->value
 
   $hash        = TeXGenerator::generateTex ($in, $tag, $mode, $ar, false, $parserPreamble);      // generate file $hash_pc_pdflatex.tex and return a hash of raw LaTeX source located in Mediawiki
-
-
 
   // the result of lazyRender might be cached, the key is the $hash of the TeX source
   $cRet = TeXCache::fetch ($hash, $cFlag, $startTime);
   if ($cFlag) { return $cRet; }
 
+  // set some file paths
+  $annotationPath = constant("CACHE_PATH").$hash."_{$mode->value}_final_3.html";                                                   // the local php file path under which we should find the annotations in form of a (partial) html file  // TODO: hardcoded resolution is bad
+  $finalImgPath   = constant("CACHE_PATH").$hash."_{$mode->value}_final_3.png";                                                    // TODO: cave hardcoded resolution is bad
+  $errorPath      = "$wgScriptPath/extensions/Parsifal/html/texLog.html?"."$wgServer$wgScriptPath".CACHE_URL.$hash."_{$mode->value}";
+  $mrkFileName    = constant("CACHE_PATH") . $hash. "_{$mode->value}.mrk";
+  $lockFileName   = "/var/lock/parsifal/$hash";                                                                                         // lock the hash, since multiple invocations may induce race conditions (we had that case) 
+                                                                                                                                        // CAVE: must lock in /var/lock, since this is not on the mounted volume (where locks do not work) but natively in the container (where locks work)
 
-
-  // set some paths
-  $annotationPath = constant("CACHE_PATH").$hash."_{$modeString}_final_3.html";                         // the local php file path under which we should find the annotations in form of a (partial) html file  // TODO: hardcoded resolution is bad
-  $finalImgPath   = constant("CACHE_PATH").$hash."_{$modeString}_final_3.png";   // TODO: cave hardcoded resolution is bad
-  $errorPath      = "$wgScriptPath/extensions/Parsifal/html/texLog.html?"."$wgServer$wgScriptPath".CACHE_URL.$hash."_{$modeString}";
-  $mrkFileName    = constant("CACHE_PATH") . $hash. "_$modeString.mrk";
-  $lockFileName   = "/var/lock/parsifal/$hash";                                    // lock the hash, since multiple invocations may induce race conditions (we had that case) 
-  // CAVE: must lock in /var/lock, since this is not on the mounted volume (where locks do not work) but natively in the container (where locks work)
-
-  $lockStream = fopen ($lockFileName, 'c' );   // create the file
+  // lock the hash - throw if not possible
+  $lockStream = fopen ($lockFileName, 'c' );                                                                           // create the lock file
   if ( !$lockStream ) { throw new Exception ("Could not open lock file $lockFileName. This should not happen. ");}
-
-  $ret = "<!-- DEFAULT VALUE just for declaration inside of php, should be overwritten -->";
 
   if (flock ($lockStream, LOCK_EX ) ) {  // self::debugLog ("lazyRender obtained a lock on $lockFileName at " .microtime(true). "\n");
     try {  // BEGIN EXCEPTION PROTECTED AREA
 
-      $property = $parser->getOutput()->getPageProperty ("Parsifals");        // page should get a property indicating the number of parsifal controlled areas
-      $parser->getOutput()->setNumericPageProperty ("Parsifals", ( is_numeric ($property) ? $property+1: 1 ));  // numeric variant, since setPageProperty with non-string value is deprecated since MW 1.42
+      $property = $parser->getOutput()->getPageProperty ("Parsifals");                                                    // page should get a property indicating the number of parsifal controlled areas
+      $parser->getOutput()->setNumericPageProperty ("Parsifals", ( is_numeric ($property) ? $property+1: 1 ));     // numeric variant, since setPageProperty with non-string value is deprecated since MW 1.42
 
       $timestamp = date_format( new DateTime(), 'd-m-Y H:i:s');               // want a timestamp in the img tag on when the page was translated for debugging purposes
       self::ensureEnvironment ();
@@ -154,19 +150,17 @@ public static function lazyRender ($in, $ar, $tag, $parser, $frame) {
 
       /**** LATEX to PDF production step **/
       $timePDF = microtime (true);                                                  // true: float seconds; without it microtime returns a string "msec sec" which cannot be subtracted
-
-      // determine necessary number of runs
-      $numRuns = 1;
+      $numRuns = 1;                                                                           // determine necessary number of runs
 
       $softError = "";
       if ($VERBOSE) {self::debugLog ("lazyRender LATEX2PDF phase for $hash... ") ;}
-      if ( !file_exists (constant("CACHE_PATH") . $hash . "_{$modeString}.pdf" ) ) {   //  *** CASE 1: PDF file does not exist: make PDF and pick up error status from function
-        if ($VERBOSE) {self::debugLog ( "lazyRender: CASE 1: did not find file " . constant("CACHE_PATH") . $hash . "_{$modeString}.pdf, starting TeX2PDF processing for hash= " . $hash. "\n");}
+      if ( !file_exists (constant("CACHE_PATH") . $hash . "_{$mode->value}.pdf" ) ) {   //  *** CASE 1: PDF file does not exist: make PDF and pick up error status from function
+        if ($VERBOSE) {self::debugLog ( "lazyRender: CASE 1: did not find file " . constant("CACHE_PATH") . $hash . "_{$mode->value}.pdf, starting TeX2PDF processing for hash= " . $hash. "\n");}
 
-        $softError =  self::Tex2Pdf ($hash, "_{$modeString}", "lazyrender", 15, $numRuns) ;
+        $softError =  self::Tex2Pdf ($hash, $mode, "lazyrender", 15, $numRuns) ;
 
         if ($VERBOSE) {self::debugLog ( "TeX2PDF processing for hash=$hash returned error status: ($softError) \n" );}
-        if ( !file_exists (constant("CACHE_PATH") . $hash . "_{$modeString}.pdf" ) ) {
+        if ( !file_exists (constant("CACHE_PATH") . $hash . "_{$mode->value}.pdf" ) ) {
           if ($VERBOSE) {self::debugLog ( "After TeX2PDF processing for hash=$hash but cannot find a PDF file\n" );}
           if ( strlen ($softError) == 0) { $softError = "Transient Latex error - could not produce PDF file\n";} // if condition is required to not overwrite existing latex error info with this
         }
@@ -175,7 +169,7 @@ public static function lazyRender ($in, $ar, $tag, $parser, $frame) {
       else {                                                                                           //  *** CASE 2: PDF file exists already: pick up error status from error marker file
         if ($VERBOSE) {self::debugLog ( "lazyRender: CASE 2: found PDF file for $hash on disc, picking up old error status from marker file \n" ); }
         // still need to pick up error information from the last run, since the error might not have been fixed by the user, so we still must display it
-        if ( ( $softError = @file_get_contents ( $mrkFileName ) ) === false) { throw new ErrorException ("lazyRender: Could not find error marker file " . constant("CACHE_PATH") . $hash. "_{$modeString}.mrk"); }
+        if ( ( $softError = @file_get_contents ( $mrkFileName ) ) === false) { throw new ErrorException ("lazyRender: Could not find error marker file " . constant("CACHE_PATH") . $hash. "_{$mode->value}.mrk"); }
       }
       $timePDF = microtime (true) - $timePDF;
       // self::debugLog ("lazyRender: LATEX2PDF phase took $timePDF [sec] \n");
@@ -207,8 +201,8 @@ public static function lazyRender ($in, $ar, $tag, $parser, $frame) {
 
         if ($VERBOSE) {self::debugLog ("Pdf2PngHtmlMT for $hash starting\n");}
 
-        $inFinal =  "_{$modeString}";  // "_pc_pdflatex";
-        $outFinal = "_{$modeString}_final_3";     // "_pc_pdflatex_final_3";
+        $inFinal =  "_{$mode->value}";  // "_pc_pdflatex";
+        $outFinal = "_{$mode->value}_final_3";     // "_pc_pdflatex_final_3";
 
 
         $retVal2=self::Pdf2PngHtmlMT ($hash, $pdfscale, $inFinal, $outFinal, $width, $height, $duration );  
@@ -252,7 +246,7 @@ public static function lazyRender ($in, $ar, $tag, $parser, $frame) {
       $dataHash  = "data-hash=\"".$hash."\"";                   // attribute helpful for debugging and maybe more
       $onShow    = "onload=\"this.style.display='block';\"";    // function which turns off image and only turns on after completed load; protects user from seeing half-loaded images, which DOES happen for longer texts
 
-      $srcImg    = 'src="'.$wgServer.$wgScriptPath.CACHE_URL.$hash."_{$modeString}_final_3.png".'"'; 
+      $srcImg    = 'src="'.$wgServer.$wgScriptPath.CACHE_URL.$hash."_{$mode->value}_final_3.png".'"'; 
 
       // TODO: identical contents leads to identical hashes leads to two elements with the same id, which is made
       //       we are / should be migrating this to using $dataHash only !
@@ -569,8 +563,8 @@ public static function executor ( string $cmd, &$output, &$error, $verbose=false
 /** Transform TeX into PDF
  *
  * $hash      hash value of the tex file, used to form output file name
- * $inFinal   additional identifier, used to form output file name
- * $note      debug identifier, printed into log if requested
+ * $mode      TeXCompilationMode; its value forms the file name suffix "_{$mode->value}" (e.g. "_pc_pdflatex")
+ * $note     debug identifier, printed into log if requested
  * $timeout   maximal runtime of the command
  *            if -1 : do not impose any runtime limit
  * $numRuns   Number of processor runs requested, default 1 but could be more for minted, references, bibtex and similar stuff
@@ -587,14 +581,16 @@ public static function executor ( string $cmd, &$output, &$error, $verbose=false
  *    127 command not found
  *    string  error text as the error parser felt fit to parse it
  */
-private static function Tex2Pdf ($hash, $inFinal, $note, $timeout=15, int $numRuns=1) {
-  $VERBOSE     = true;  
+private static function Tex2Pdf ($hash, TeXCompilationMode $mode, $note, $timeout=15, int $numRuns=1) {
+  $VERBOSE     = true;
   $CACHE_PATH  = CACHE_PATH;
+  $inFinal     = "_{$mode->value}";                                                         // file name suffix derived from the compilation mode
   $texFileName = "$CACHE_PATH$hash$inFinal.tex";
   $mrkFileName = "$CACHE_PATH$hash$inFinal.mrk";
 
   ASSERT_FILE ($texFileName);                                                               // ensures the TeX source file exists
-  $cmd = PDFLATEX_COMMAND . " --shell-escape -output-directory=$CACHE_PATH $texFileName";          
+
+  $cmd = $mode->getCommand () . " --shell-escape -output-directory=$CACHE_PATH $texFileName";          
 
   if ($VERBOSE) { self::debugLog ("Tex2Pdf started ($note) for $hash$inFinal, command is: $cmd \n");}   
   // $retval = DanteUtil::executor ( $cmd, $output, $error, [TeXProcessor::class, "debugLog"] );
@@ -615,7 +611,7 @@ private static function Tex2Pdf ($hash, $inFinal, $note, $timeout=15, int $numRu
   else if ($retval == 127) { $ret="System error. Code 127. Check logs or inform manufacturer.";}
   else if ($retval == 1)   {
     self::debugLog ("Tex2Pdf: executor returned small error, retval=" .$retval."\n");
-    $logfileContents = @file_get_contents ( $CACHE_PATH . $hash . "_pc_pdflatex.log");
+    $logfileContents = @file_get_contents ( $CACHE_PATH . $hash . $inFinal . ".log");      // log file of the current mode (was hardcoded to _pc_pdflatex)
     if ($logfileContents === false) {   // have no log file
       self::debugLog ("Tex2Pdf: we could not find an error file for hash ".$hash."\n");
       $ret= "Tex2Pdf: we could not find an error file. Hash is ".$hash; }
