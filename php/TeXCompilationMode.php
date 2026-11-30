@@ -31,11 +31,25 @@ enum TeXCompilationMode: string {
     return match ($this) {                                // match throws UnhandledMatchError if a case is missing
       self::PC_LATEX    => LATEX_COMMAND,                 // precompiled preamble, latex processor
       self::PC_PDFLATEX => PDFLATEX_COMMAND,              // precompiled preamble, pdflatex processor
-      self::PC_XELATEX  => XELATEX_COMMAND,               // precompiled preamble, xelatex processor   TODO: define XELATEX_COMMAND in config.php
+      self::PC_XELATEX  => XELATEX_COMMAND,               // precompiled preamble, xelatex processor  
       self::LATEX       => LATEX_COMMAND,                 // template without precompilation, latex processor
       self::PDFLATEX    => PDFLATEX_COMMAND,              // template without precompilation, pdflatex processor
-      self::XELATEX     => XELATEX_COMMAND,               // template without precompilation, xelatex processor   TODO: define XELATEX_COMMAND in config.php
+      self::XELATEX     => XELATEX_COMMAND,               // template without precompilation, xelatex processor  
       self::RAW         => TEX_COMMAND,                   // raw user input without template
     };
   }
+
+// returns the path where the formats can be found
+  public function getFormatPath () : string {
+    return match ($this) {                                // match throws UnhandledMatchError if a case is missing
+      self::PC_LATEX    => __DIR__."/../formats_latex/",                 
+      self::PC_PDFLATEX => __DIR__."/../formats_pdflatex/",         
+      self::PC_XELATEX  => __DIR__."/../formats_xelatex/",       
+      self::LATEX       => "",                 
+      self::PDFLATEX    => "",             
+      self::XELATEX     => "",               
+      self::RAW         => "",                   
+    };
+  }
+
 }

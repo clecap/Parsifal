@@ -197,7 +197,8 @@ public static function onOutputPageBeforeHTML( OutputPage &$out, &$text ) {
 // reconstructs format files, call with   "ParsifalTemplate/amsmath"  or similar
   public static function reconstructFormat ( $titleText ) {
     $VERBOSE = false;
-    $LATEX_FORMAT_PATH = LATEX_FORMAT_PATH;   $PDFLATEX_FORMAT_PATH = PDFLATEX_FORMAT_PATH;
+    $LATEX_FORMAT_PATH    = TeXCompilationMode::PC_LATEX->getFormatPath();       // format directory for latex, ends with a slash
+    $PDFLATEX_FORMAT_PATH = TeXCompilationMode::PC_PDFLATEX->getFormatPath();    // format directory for pdflatex, ends with a slash
     if ($VERBOSE) {TeXProcessor::debugLog( "Parsifal::reconstructFormat called, titleText is ". $titleText . "\n");}
 
     if ( str_starts_with($titleText, "ParsifalTemplate/") ) {              // and if the page is a subpage of ParsifalTemplate/

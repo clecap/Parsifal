@@ -20,8 +20,8 @@ private static function purgeByTitle ($titleText) {
 /** Generate Latex and Pdflatex precompiled versions of the file $name and place them into the respective format directories. */
 public static function precompile ($name) {
   $VERBOSE = true;
-  $LATEX_FORMAT_PATH = LATEX_FORMAT_PATH; 
-  $PDFLATEX_FORMAT_PATH = PDFLATEX_FORMAT_PATH;
+  $LATEX_FORMAT_PATH    = TeXCompilationMode::PC_LATEX->getFormatPath();         // format directory for latex, ends with a slash
+  $PDFLATEX_FORMAT_PATH = TeXCompilationMode::PC_PDFLATEX->getFormatPath();      // format directory for pdflatex, ends with a slash
   
   self::ensureEnvironment();
   if ($VERBOSE) {self::debugLog ("TeXProcessor::precompile: Tex2Pdf sees the following environment via getenv(): \n".print_r (getenv(), true) );}
@@ -34,7 +34,7 @@ public static function precompile ($name) {
   self::cleanUpAll();  // clean up ALL existing /tmp files since all pages have to be re-done
   
   // clear the format files to ensure that we do not continue to use an old format when a compilation fails and produces no new format file
-  foreach ([LATEX_FORMAT_PATH, PDFLATEX_FORMAT_PATH] as $dir) {
+  foreach ([$LATEX_FORMAT_PATH, $PDFLATEX_FORMAT_PATH] as $dir) {
     foreach (["fmt", "fls", "log"] as $ext) {
       $file = "$dir$name.$ext";                                                                                                    // format paths already end with a slash
       if (!@unlink ($file) && file_exists ($file)) { throw new Exception ("precompile: could not remove old format file $file"); }   // a missing file is fine; a file that is still there is an error
@@ -118,6 +118,10 @@ public static function lazyRender ($in, $ar, $tag, $parser, $frame) {
   // NOW we determine the mode:
   $mode = TeXCompilationMode::PC_PDFLATEX;                                                    // definition of the variable for the higher scope and initialization to the usual default
   if ($tag == "tex")           { $mode = TeXCompilationMode::RAW;}                            // overwrite in specific cases; file names below use $mode->value
+
+
+
+
 
   $hash        = TeXGenerator::generateTex ($in, $tag, $mode, $ar, false, $parserPreamble);      // generate file $hash_pc_pdflatex.tex and return a hash of raw LaTeX source located in Mediawiki
 

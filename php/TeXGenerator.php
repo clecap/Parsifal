@@ -175,8 +175,6 @@ public static function generateBeforeContentStuff ($ar, $tag) {
 public static function generateTex ( string $rawContent, string $tag, TeXCompilationMode $mode, $ar = array(), $fc = true, $parserPreamble="" ) : string {
   $VERBOSE               = false;
   $CACHE_PATH            = CACHE_PATH;
-  $LATEX_FORMAT_PATH     = LATEX_FORMAT_PATH;
-  $PDFLATEX_FORMAT_PATH  = PDFLATEX_FORMAT_PATH;
 
   if ($VERBOSE) {self::debugLog ("generateTex: attribute array is: ".print_r ($ar, true). "\n");}
 
@@ -187,10 +185,15 @@ public static function generateTex ( string $rawContent, string $tag, TeXCompila
   // the <preamble> of the page affects the looks as well; only mixed in when present, so hashes (and cached renders) of snippets without preamble stay unchanged
   if ($parserPreamble !== "") { $hash = md5 ($hash . "\0preamble\0" . $parserPreamble); }
 
+  $resultFile = "$CACHE_PATH{$hash}_".$mode->value.".tex";                // name of the result file which will be fed into the respective tex processor
+
+
+
+
   switch ($mode) {
     case TeXCompilationMode::PC_LATEX:                                          // we use a precompilation made for the latex processor     
-      $fmt="$LATEX_FORMAT_PATH$tag";     
-      $resultFile = "$CACHE_PATH{$hash}_".$mode->value.".tex";  
+      $fmt        = $mode->getFormatPath() . $tag;                              // format file name without extension .fmt; path from the mode already ends in a slash
+
       if (!file_exists ("$fmt.fmt")) { Parsifal::reconstructFormat ("ParsifalTemplate/$tag");}
       ASSERT_FILE ("$fmt.fmt");    
       $endPreambleStuff   = TeXGenerator::generateEndPreambleStuff ($ar, $tag) . $parserPreamble;
@@ -199,8 +202,7 @@ public static function generateTex ( string $rawContent, string $tag, TeXCompila
       break;
 
     case TeXCompilationMode::PC_PDFLATEX:                                       // we use a precompilation made for the pdflatex processor
-      $fmt        ="$PDFLATEX_FORMAT_PATH$tag";                         //  format file name  without extension .fmt  example:   /var/www/html/wiki-dir/extensions/Parsifal/config/../formats_pdflatex/amsmath
-      $resultFile = "$CACHE_PATH{$hash}_".$mode->value.".tex";
+      $fmt        = $mode->getFormatPath() . $tag;                              //  format file name  without extension .fmt  example:   /var/www/html/wiki-dir/extensions/Parsifal/php/../formats_pdflatex/amsmath
    
       if (!file_exists ("$fmt.fmt")) { Parsifal::reconstructFormat ("ParsifalTemplate/$tag");}
       ASSERT_FILE ("$fmt.fmt");
@@ -215,7 +217,6 @@ public static function generateTex ( string $rawContent, string $tag, TeXCompila
 
     case TeXCompilationMode::RAW:
       $template = "";                  // we do not have a template at all, we only use raw tex contents of the tag
-      $resultFile = "$CACHE_PATH{$hash}_".$mode->value.".tex";  
       $fmt="EMPTY";
       break;
 
@@ -226,7 +227,6 @@ public static function generateTex ( string $rawContent, string $tag, TeXCompila
 
 
   TeXProcessor::debugLog ("generateTex: found fmt=$fmt  resultFile=$resultFile \n");   
-
 
   if ($template != "") { // we have a template: Inject document into the template
     if (strpos ($template, MAGIC_LINE) == FALSE)   {
