@@ -194,21 +194,26 @@ public static function onOutputPageBeforeHTML( OutputPage &$out, &$text ) {
 
 
 
-// reconstructs format files, call with   "ParsifalTemplate/amsmath"  or similar
+
+
+/**
+ *   Given the name of a precompilation template file, such as ParsifalTemplate/amsmath, obtain the tex core of this template file from such as MediaWiki:ParsifalTemplate/amsmath 
+ *   and generate the precompiled format file
+ *
+ */
+
   public static function reconstructFormat ( $titleText ) {
     $VERBOSE = false;
-    $LATEX_FORMAT_PATH    = TeXCompilationMode::PC_LATEX->getFormatPath();       // format directory for latex, ends with a slash
-    $PDFLATEX_FORMAT_PATH = TeXCompilationMode::PC_PDFLATEX->getFormatPath();    // format directory for pdflatex, ends with a slash
+
     if ($VERBOSE) {TeXProcessor::debugLog( "Parsifal::reconstructFormat called, titleText is ". $titleText . "\n");}
 
-    if ( str_starts_with($titleText, "ParsifalTemplate/") ) {              // and if the page is a subpage of ParsifalTemplate/
-      $shortName = str_replace ("ParsifalTemplate/", "", $titleText);
+    if ( str_starts_with($titleText, "ParsifalTemplate/") ) {                        // do this only if the page is a subpage of ParsifalTemplate/
+      $shortName = str_replace ("ParsifalTemplate/", "", $titleText);        // remove the leading ParsifalTemplate/ to obtain the short name of the file
         
       if ($VERBOSE) {TeXProcessor::debugLog("Parsifal::reconstructFormat: building format $shortName from MediaWiki:$titleText \n");}
-         
         $myTitle   = Title::newFromText( $titleText, NS_MEDIAWIKI );
         $myArticle = new Article( $myTitle );
-        $content = $myArticle->getPage()->getContent();
+        $content   = $myArticle->getPage()->getContent();
         if (!$content) {throw new Exception ("Could not get content for page $titleText, maybe the Template does not exist");}
         $template  = $content->getNativeData();  // the data in MediaWiki:ParsifalTemplate/$shortName
 
@@ -216,29 +221,39 @@ public static function onOutputPageBeforeHTML( OutputPage &$out, &$text ) {
         $index = strpos ($template, "\begin{document}");
         $templatePrecompileSrc = substr ($template, 0, $index);
           
-        $templatePrecompileSrc = preg_replace ( '/(^<pre>\s*$)|(<^\/pre>\s*$)/m', "", $templatePrecompileSrc );   // remove <pre> ... </pre> which improves display of page
-        $templatePrecompileSrc = Parsifal::injectTemplate ($templatePrecompileSrc);
-          
-        file_put_contents( "$LATEX_FORMAT_PATH$shortName.tex",    $templatePrecompileSrc, LOCK_EX);    
-        file_put_contents( "$PDFLATEX_FORMAT_PATH$shortName.tex", $templatePrecompileSrc, LOCK_EX);        
-        
+        $templatePrecompileSrc = preg_replace ( '/(^<pre>\s*$)|(<^\/pre>\s*$)/m', "", $templatePrecompileSrc );   // removes the <pre> ... </pre> parts which just improve the human display of the page
+        $templatePrecompileSrc = Parsifal::injectTemplate ($templatePrecompileSrc);                                                         // satisfy local inclusion commands for modularity
+
         TeXProcessor::cleanUpAll ();                                       // cleanup all files since a fresh template requires regeneration anyhow
         TeXCache::clear ();                                                // drop the HTML cached in APCu by lazyRender, it refers to the old rendering
-        Parsifal::purgeAllParserCaches ();                                 // pages must be re-parsed, otherwise the parser cache keeps serving the old HTML without calling lazyRender
+        Parsifal::purgeAllParserCaches ();                                 // all pages must be re-parsed, otherwise the parser cache keeps serving the old HTML without calling lazyRender
+
+        $hadError = "";
+
+        // CAVE: lualatex is very complicated when it some to prleoading, leve it out currently
+        foreach ([TeXCompilationMode::PC_LATEX, TeXCompilationMode::PC_PDFLATEX, TeXCompilationMode::PC_XELATEX /* ,TeXCompilationMode::PC_LUALATEX */ ] as $mode) {   // place the precompile source into the format directory of every precompiling mode
 
 
-        if ($VERBOSE) {TeXProcessor::debugLog("Parsifal::reconstructFormat: will now invoke precompiler on $shortName \n");}          
-        $inError = TeXProcessor::precompile ($shortName);
+          if (!is_dir ($mode->getFormatPath()) && !@mkdir ($mode->getFormatPath(), 0775, true) && !is_dir ($mode->getFormatPath())) { throw new Exception ("reconstructFormat: could not create format directory " . $mode->getFormatPath()); }   // ensure the format directory exists, recursive creation; recheck guards against a concurrent creation
+
+          file_put_contents( $mode->getFormatPath() . "$shortName.tex", $templatePrecompileSrc, LOCK_EX);                                                  // format path already ends with a slash
         
-        if ($inError == false) {  // no precompilation error
-            if ($VERBOSE) {TeXProcessor::debugLog("Parsifal::reconstructFormat: completed precompilation successfully on $shortName \n");}             
-          }
-        else {
-          throw new Exception ("Error when compiling the Template. Reverting the change. Full error is: \n" . $inError);
+          if ($VERBOSE) {TeXProcessor::debugLog("\n\n\n**********\nParsifal::reconstructFormat: will now invoke precompiler on $shortName for ". $mode->value ."\n");}          
+          $inError = TeXProcessor::precompileForMode ($shortName, $mode);
+
+          if ($inError == false) { if ($VERBOSE) {TeXProcessor::debugLog("Parsifal::reconstructFormat: completed precompilation successfully on $shortName $titleText\n");}  }
+          else                   { 
+            $hadError .= $inError;
+            TeXProcessor::debugLog ("Error when compiling the Template. Reverting the change. Full error is: \n" . $inError); }
         }
-        if ($VERBOSE) {TeXProcessor::debugLog("Parsifal::reconstructFormat completed on $titleText\n");}
+        
+        if ($hadError == "") { if ($VERBOSE) {TeXProcessor::debugLog("Parsifal::reconstructFormat: completed precompilation successfully on $shortName $titleText\n");}  }
+        else                   { throw new Exception ("Error when compiling the Template. Reverting the change. Full error is: \n" . $hadError); }
     }
   }
+
+
+
 
 
 

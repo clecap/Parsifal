@@ -31,13 +31,18 @@ LOGFILE
 ERRORLOG
 
 # do not git upload precompiled format files, since they depend on the specific tex version
-# but DO upload the README file as well as the tex file
-formats_latex/*.fmt
-formats_latex/*.fls
-formats_latex/*.log
-formats_pdflatex/*.fmt
-formats_pdflatex/*.fls
-formats_pdflatex/*.log
+/formats_latex/
+/formats_latex/
+/formats_latex/
+/formats_pdflatex/
+/formats_pdflatex/
+/formats_pdflatex/
+/formats_xelatex/
+/formats_lualatex/
+
+# do not git upload anything in directory precompiled, including all its subdirectories at any depth
+/precompiled/
+
 
 
 local/build/*

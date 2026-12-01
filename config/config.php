@@ -52,15 +52,17 @@ const ERROR_PARSER_END   = "END-MARKER-TYPED-OUT-FOR-ERROR-PARSER";
 // texmf.cnf settings passed on every TeX command line: one message per log line (no wrapping at column 79) for the error parser, and wide error context; TeX requires error_line < 256 and half_error_line <= error_line - 15
 const TEX_LOG_OPTIONS  = " -cnf-line=max_print_line=1000 -cnf-line=error_line=254 -cnf-line=half_error_line=238 ";
 
-
+// TODO: it might help reduce program complexity if we refactored this stuff in into TeXCompilationMode.php
 const LATEX_BINARY      = "latex";
 const PDFLATEX_BINARY   = "pdflatex";                                               
 const XELATEX_BINARY    = "xelatex";
+const LUALATEX_BINARY    = "lualatex";
 const TEX_BINARY        = "tex";
 
 const LATEX_COMMAND    =  LATEX_BINARY    . TEX_LOG_OPTIONS . " --interaction=nonstopmode  -file-line-error-style ";
 const PDFLATEX_COMMAND =  PDFLATEX_BINARY . TEX_LOG_OPTIONS . " --interaction=nonstopmode  -file-line-error-style ";
 const XELATEX_COMMAND  =  XELATEX_BINARY  . TEX_LOG_OPTIONS . " --interaction=nonstopmode  -file-line-error-style ";
+const LUALATEX_COMMAND  =  LUALATEX_BINARY  . TEX_LOG_OPTIONS . " --interaction=nonstopmode  -file-line-error-style ";
 const TEX_COMMAND      =  TEX_BINARY      . TEX_LOG_OPTIONS . " --interaction=nonstopmode  -file-line-error-style ";
 
 

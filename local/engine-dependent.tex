@@ -1,0 +1,28 @@
+%%
+%% This file contains engine-dependent stuff
+%%
+
+\usepackage{iftex}%  is able to detect the specific pdf variant
+\ifPDFTeX                     %%% pdftex
+  %\usepackage[T1]{fontenc}
+  %\usepackage[utf8]{inputenc}
+  \usepackage{fontawesome}           % make fontawesome with some additional symbols available, for example \faTV etc;  not available for xelatex
+  \pdfcompresslevel=0
+  \pdfobjcompresslevel=0
+  %% the following is to get stable builds with the same hash value of the PDF and better control over document privarcy
+  \pdftrailerid{}             % seed pdf trailer computation with and empty argument for reproducible hash values 
+  \pdfsuppressptexinfo7       % force pdf driver to omit 1 fullbanner, 2 filename, 4 pagenumber, but leaves info dict intact (for trapped !)
+  \pdfinfoomitdate1           % force removal of creation and modification dates from PDF file
+  \pdfpagewidth 15cm
+\else\ifXeTeX                 %%% xelatex
+    \usepackage{fontspec}
+  \pdfcompresslevel=0
+  \pdfobjcompresslevel=0
+  %% the following is to get stable builds with the same hash value of the PDF and better control over document privarcy
+  \pdftrailerid{}             % seed pdf trailer computation with and empty argument for reproducible hash values 
+  \pdfsuppressptexinfo7       % force pdf driver to omit 1 fullbanner, 2 filename, 4 pagenumber, but leaves info dict intact (for trapped !)
+  \pdfinfoomitdate1           % force removal of creation and modification dates from PDF file
+  \pdfpagewidth 15cm
+\else\ifLuaTeX                %%% lualatex
+  \usepackage{fontspec}
+\fi\fi\fi

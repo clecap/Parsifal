@@ -13,12 +13,16 @@ class TeXGenerator {
  *  this is of particular importance for those parts of the preamble which cannot be precompiled or which we want to add dynamically
  */
 
-public static function generateEndPreambleStuff ($ar, $tag) {
-#region
+/** dynamic preamble
+ *  Contains stuff for the preamble which comes after the precompilaiton directive since it cannot be precompiled but needs to be in before \begin{document}
+ *  and which might depend dynamically on the tag or attributes
+ */
+
+private static function dynamicPreamble ($ar, $tag) {
   global $wgServer, $wgScriptPath;
   $stuff = "";
 
-  $stuff = $stuff."\\def\\dantePrefix{"."/var/www/html/".$wgScriptPath."}";
+  $stuff = $stuff."\\def\\dantePrefix{"."/var/www/html/".$wgScriptPath."}";    // TODO: what is this ????
 
   // SANS:  array key   "sans"  turns the default font into a sans serif font
   if ( array_key_exists ( "sans", $ar ) ) { $stuff = $stuff."\\renewcommand{\\familydefault}{\\sfdefault}"; }
@@ -73,6 +77,7 @@ public static function generateEndPreambleStuff ($ar, $tag) {
   }
 
   // add some further stuff into the preamble
+  // TODO: check if this really needs to go into the dynamic part
   $optional = <<<EOD
 \\usepackage{environ}%         Needed for some additional definitions
 \\usepackage{ocg-p}%
@@ -100,9 +105,7 @@ EOD;
   $urlStuff  = "\\newcommand{\dref}[2]{ \\StrSubstitute{#1}{ }{_}[\\temp]\\href{".   $wgServer.$wgScriptPath . "/index.php?title="."\\temp}{#2}}";
   $urlStuff2 = "\\newcommand{\durl}[1]{ \\StrSubstitute{#1}{ }{_}[\\temp]\\href{".   $wgServer.$wgScriptPath . "/index.php?title="."\\temp}{#1}}";
 
-
   return $stuff . $urlStuff. $urlStuff2 . $optional . $addPreamble;
-#endregion
 }
 
 
@@ -113,7 +116,7 @@ EOD;
 /* generate tex code to be placed after the preamble (ie. after \begin{document}) but before the true content
  * This code portion also conrtols the substitution process
  */
-public static function generateBeforeContentStuff ($ar, $tag, $insertedContent) {
+private static function generateBeforeContentStuff ($ar, $tag, $insertedContent) {
   $stuff    = "";  // collects what we are going to return 
   $variants = "";
   
@@ -138,11 +141,57 @@ public static function generateBeforeContentStuff ($ar, $tag, $insertedContent) 
   # CAVE: confusion between tex { } and php { } should be avoided !
   // minipage is used to hold the page width stable. without it we also get some indentation artifacts with enumitem.
 
-  switch ($tag) {
+
+/*
+//     Package fvextra Warning: csquotes should be loaded after fvextra
+
+// Package newfloat Info: Unsupported document class, or \@chapter
+(newfloat) was already redefined by another package.
+
+xelatex complains:   Error: Control sequence \not= already defined.
+
+Package unicode-math Warning: I'm going to overwrite the following commands
+(unicode-math) from the `mathtools' package:
+(unicode-math)
+(unicode-math) \dblcolon, \coloneqq, \Coloneqq, \eqqcolon.
+(unicode-math)
+(unicode-math)
+(unicode-math) Note that since I won't overwrite the other
+(unicode-math) colon-like commands, using them will lead to
+(unicode-math) inconsistencies.
+
+
+
+*/
+
+
+
+// TODO: ALSO: the connection between the tags and the compilation modes is not yet fully understood as shows the example of beamer
+  switch ($tag) {  // TODO: this should be dependent on the compilation mode most likely
     case "amsmath":   $stuff = $config."\\begin{document}"."\\begin{minipage}[]{".$size."}\\myInitialize\\relax ". $insertedContent ."\\end{minipage}\\end{document}"; break;
     case "tex":       $stuff = $insertedContent ; break;
+    case "xelatex":     // TODO: not good apporach.   right now we need xelate in here as it need a begin end document wrapper as ell. mabye it need sthe same as amsmath???
+
+
+      // $stuff = "\\usepackage{fontspec}\\setmonofont{FreeMono}". "\\begin{document} ". $insertedContent."\\end{document}";  // not found in my installation TODO: fix ?!?
+
+// package fontspec provides a unique interface to OpenType, TrueType, and AAT fonts. It only works in xelatex and lualatex, it does not work in pdflatex
+// package unicode-math prevents error "too many symbolfonts declared in xelatex. It only works in xelatex and lualatex, it does not work in pdflatex
+
+  //$setMonoFont = "\\setmonofont{FreeMono.otf}[BoldFont= FreeMonoBold.otf,ItalicFont=FreeMonoOblique.otf,BoldItalicFont=FreeMonoBoldOblique.otf]"; // WORKS, but does a font replacement and does not really look good
+$setMonoFont ="\\setmonofont{FreeMono}";
+
+    $stuff = "\\usepackage{fontspec}\\usepackage{unicode-math}".$setMonoFont."\\begin{document} ". $insertedContent."\\end{document}"; // TODO: only temporary test workaround
+
+
+   break;
+
+
+
+
     case "beamer":    $stuff = "\\begin{document} ". $insertedContent."\\end{document}"; break;
   }
+
 
   $stuff = $variants . $stuff;
   return $stuff;
@@ -151,7 +200,7 @@ public static function generateBeforeContentStuff ($ar, $tag, $insertedContent) 
 
 
 
-// TODO: below we currently generate the tex file every time even if it would have existed. that could be optimized away possibly...
+// TODO: below we currently generate the tex file every time even if it would have existed. that could be optimized away possibly...  using proper hashes and cache keys 
 
 /** Functions:
  *    (1) Determine hash code of content 
@@ -167,11 +216,14 @@ public static function generateBeforeContentStuff ($ar, $tag, $insertedContent) 
  *    $fc                 if true:   add a comment requesting the specific precompiled format file
  *                            false:  do not add comment, assume that we are using a command line format specification or not format at all 
  */
+
+// TODO: This can throw (by assertion ASSERT_FILE) and all callers should be equipped of handling this with a reasonable wiki page instead of a ascii vomit only.
+
 public static function generateTex ( string $rawContent, string $tag, TeXCompilationMode $mode, $ar = array(), $fc = true, $parserPreamble="" ) : string {
   $VERBOSE               = false;
   $CACHE_PATH            = CACHE_PATH;
 
-  if ($VERBOSE) {self::debugLog ("generateTex: attribute array is: ".print_r ($ar, true). "\n");}
+  if ($VERBOSE) {TeXProcessor::debugLog ("generateTex: attribute array is: ".print_r ($ar, true). "\n");}
 
   // CALCULATE the hash
   ksort($ar);                                                      // sort array of keys, in place, so that the hash becomes independent of the sequence 
@@ -179,31 +231,32 @@ public static function generateTex ( string $rawContent, string $tag, TeXCompila
   $hash     = md5 ($tag.$stringAr.$rawContent);                   // derive a unique file name - need dependency on tag, content and attributes as all of this has impact on looks.
   // the <preamble> of the page affects the looks as well; only mixed in when present, so hashes (and cached renders) of snippets without preamble stay unchanged
   if ($parserPreamble !== "") { $hash = md5 ($hash . "\0preamble\0" . $parserPreamble); }
-
+  
+  $templateName = array_key_exists ("template", $ar) ? $ar["template"] : $tag;    // name of the template is the name of the tag unless overridden by the attribute template
 
 
   $resultFile = "$CACHE_PATH{$hash}_".$mode->value.".tex";                // name of the result file which will be fed into the respective tex processor
 
   if ( $mode->isPrecompiled() ) {                                         // the mode is using precompilation
     
-    $fmt        = $mode->getFormatPath() . $tag;                          // format file name without extension .fmt; path from the mode already ends in a slash // TODO: $tag really????
-    // TODO: reconstrct must be adjusted as well 
+    $fmt        = $mode->getFormatPath() . $templateName;                          // format file name without extension .fmt; path from the mode already ends in a slash // TODO: $tag really????
+    // TODO: reconstrct must be adjusted as well: we should not precompile every template under every compilation mode as not every template will work on every compilation mode
 
-    if (!file_exists ("$fmt.fmt")) { Parsifal::reconstructFormat ("ParsifalTemplate/$tag");}
+    if (!file_exists ("$fmt.fmt")) { Parsifal::reconstructFormat ("ParsifalTemplate/$templateName");}
     ASSERT_FILE ("$fmt.fmt");
   
-    $markerStart = "\\typeout{" . ERROR_PARSER_START . "}";  // form a marker which helps the error parser in the log file detect the beginning of the document
-    $markerEnd   = "\\typeout{" . ERROR_PARSER_END   . "}";  // form a marker which helps the error parser in the log file detect the beginning of the document
+    $markerStart = "\\typeout{" . ERROR_PARSER_START . "}";  // marker which helps the error parser in the log file detect the beginning of the wiki submitted content
+    $markerEnd   = "\\typeout{" . ERROR_PARSER_END   . "}";  // marker which helps the error parser in the log file detect the end of the wiki submitted content
 
-    $text =    "%&$fmt\n" 
-                 . "%%% generateEndPreambleStuff\n " . TeXGenerator::generateEndPreambleStuff ($ar, $tag) 
-                 . $parserPreamble 
+    $text =    "%&$fmt\n"                                                                                               // precompilation directive
+                 . "%%% generateEndPreambleStuff\n " . TeXGenerator::dynamicPreamble ($ar, $tag)              // dynamically generated preamble stuff
+                 . $parserPreamble                                                                                      // additionally generated preamble coming from the parser (eg: per page preamble)
                  . "%%% generateBeforecontentStuff\n " . TeXGenerator::generateBeforeContentStuff ($ar, $tag, $markerStart . $rawContent . $markerEnd);
       
   }
   else { $text = $rawContent; }                                                               // the mode is not using precompilation but is raw
 
-  TeXProcessor::debugLog ("generateTex: found fmt=$fmt  resultFile=$resultFile \n");   
+  if ($VERBOSE) {TeXProcessor::debugLog ("generateTex: found fmt=$fmt  resultFile=$resultFile \n");  }
 
   // write the tex file
   if ( $fileObject = fopen( $resultFile, 'w') ) { fwrite($fileObject, $text);  fclose($fileObject); } else { throw new Exception ("generateTex: error writing result file $resultFile " ); }

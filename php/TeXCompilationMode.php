@@ -16,9 +16,11 @@ enum TeXCompilationMode: string {
   case PC_LATEX      = 'pc_latex';
   case PC_PDFLATEX   = 'pc_pdflatex';
   case PC_XELATEX    = 'pc_xelatex';
+  case PC_LUALATEX   = 'pc-Lualatex';
   case LATEX         = 'latex';
   case PDFLATEX      = 'pdflatex';
   case XELATEX       = 'xelatex';  
+  case LUALATEX      = 'lualatex';
   case RAW           = 'raw';
 
   /**
@@ -29,25 +31,51 @@ enum TeXCompilationMode: string {
    */
   public function getCommand () : string {
     return match ($this) {                                // match throws UnhandledMatchError if a case is missing
-      self::PC_LATEX    => LATEX_COMMAND,                 // precompiled preamble, latex processor
-      self::PC_PDFLATEX => PDFLATEX_COMMAND,              // precompiled preamble, pdflatex processor
-      self::PC_XELATEX  => XELATEX_COMMAND,               // precompiled preamble, xelatex processor  
-      self::LATEX       => LATEX_COMMAND,                 // template without precompilation, latex processor
-      self::PDFLATEX    => PDFLATEX_COMMAND,              // template without precompilation, pdflatex processor
-      self::XELATEX     => XELATEX_COMMAND,               // template without precompilation, xelatex processor  
-      self::RAW         => TEX_COMMAND,                   // raw user input without template
+      self::PC_LATEX     => LATEX_COMMAND,                 // precompiled preamble, latex processor
+      self::PC_PDFLATEX  => PDFLATEX_COMMAND,              // precompiled preamble, pdflatex processor
+      self::PC_XELATEX   => XELATEX_COMMAND,               // precompiled preamble, xelatex processor  
+      self::PC_LUALATEX  => LUALATEX_COMMAND,               // precompiled preamble, lualatex processor        
+      self::LATEX        => LATEX_COMMAND,                 // template without precompilation, latex processor
+      self::PDFLATEX     => PDFLATEX_COMMAND,              // template without precompilation, pdflatex processor
+      self::XELATEX      => XELATEX_COMMAND,               // template without precompilation, xelatex processor  
+      self::RAW          => TEX_COMMAND,                   // raw user input without template
     };
   }
+
+
+
+// returns the string name of the base format for precompilation
+  public function getBaseFormat () : string {
+    return match ($this) {                                // match throws UnhandledMatchError if a case is missing
+      self::PC_LATEX    => "latex",                 
+      self::PC_PDFLATEX => "pdflatex",         
+      self::PC_XELATEX  => "xelatex",
+      self::PC_LUALATEX => "lualatex",
+      self::LATEX       => "",                 
+      self::PDFLATEX    => "",             
+      self::XELATEX     => "",               
+      self::RAW         => "",
+    };
+  }
+
 
 // returns the path where the formats can be found
   public function getFormatPath () : string {
     return match ($this) {                                // match throws UnhandledMatchError if a case is missing
-      self::PC_LATEX    => __DIR__."/../formats_latex/",                 
-      self::PC_PDFLATEX => __DIR__."/../formats_pdflatex/",         
-      self::PC_XELATEX  => __DIR__."/../formats_xelatex/",       
+  //    self::PC_LATEX    => __DIR__."/../formats_latex/",                 
+  //    self::PC_PDFLATEX => __DIR__."/../formats_pdflatex/",         
+  //    self::PC_XELATEX  => __DIR__."/../formats_xelatex/",      
+  //    self::PC_LUALATEX  => __DIR__."/../formats_lualatex/",     
+
+      self::PC_LATEX     => __DIR__."/../precompiled/latex/",                 
+      self::PC_PDFLATEX  => __DIR__."/../precompiled/pdflatex/",         
+      self::PC_XELATEX   => __DIR__."/../precompiled/xelatex/",      
+      self::PC_LUALATEX  => __DIR__."/../precompiled/lualatex/",      
+
       self::LATEX       => "",                 
       self::PDFLATEX    => "",             
-      self::XELATEX     => "",               
+      self::XELATEX     => "", 
+      self::LUALATEX     => "",                          
       self::RAW         => "",
     };
   }

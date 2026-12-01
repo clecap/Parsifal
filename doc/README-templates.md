@@ -1,4 +1,22 @@
 
+
+## Tags, Templates and Precompilation
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+## Hooks
+
 This document describes the interaction between the Templates, Hooks and Tex Sources.
 
 There are four hooks.
