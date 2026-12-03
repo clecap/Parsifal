@@ -15,6 +15,16 @@
 .impErr {color:red; font-weight:bold; font-family:monospace;} /* markup class for important parts of the error message */
 
 #remove {position:fixed; top:0px; right:0px;color:red;}
+
+/* styling of the section filled by the Overleaf parser */
+#olContainer {border:2px solid black; border-radius: 10px; max-height:40vh; overflow:auto; padding:5px;}
+#olContainer h3 {margin:8px 0 4px 0;}
+#olContainer details {margin:2px 0; padding:2px 4px; border-left:4px solid grey;}
+#olContainer details.error {border-left-color:red;}                /* errors */
+#olContainer details.warning {border-left-color:orange;}           /* warnings */
+#olContainer details.typesetting {border-left-color:steelblue;}    /* over/underfull boxes */
+#olContainer .olLoc {color:grey;}                                  /* file:line prefix */
+#olContainer pre {margin:4px 0; white-space:pre-wrap;}
 </style>
 
 
@@ -49,9 +59,6 @@ window.removeMe =
 if (iframe) {iframe.parentNode.removeChild(iframe);} 
   else {window.close();}
 }
-
-
-
 </script>
 
 <button id="remove">Close</button>
@@ -74,11 +81,15 @@ document.getElementById ("remove").addEventListener ("click", removeMe);
 -->
 
 
-<h2>Log</h2>
+<h2>Parsed Log <span>(Overleaf parser)</span></h2>
+<div id="olContainer"></div>
+
+
+<h2>Raw Log</h2>
 <div id="logContainer"></div>
 
 
-<h2>Source: <span>Loaded from:</span> <a id="srcLink" target="_blank" title="Open Tex source in separate window"><span id="srcPath"></span></a></h2>
+<h2>TeX Source: <span>Loaded from:</span> <a id="srcLink" target="_blank" title="Open Tex source in separate window"><span id="srcPath"></span></a></h2>
 <div id="srcContainer"></div>
 
 <script>
@@ -115,20 +126,15 @@ function formatLog (name) {
   console.info ("ERROR_PARSER_START: " + ERROR_PARSER_START);
   console.info ("ERROR_PARSER_END: " + ERROR_PARSER_END);
 
-  fetch(url).then( function(data) {
-    var reader = data.body.getReader();
-    reader.read().then ( res => { 
-      var txt = new TextDecoder("utf-8").decode(res.value);  
-    //  console.info ("GOT: " + txt);
-      
-      var arr = window.errorParser (txt, name);
-      window.errorFormatter (arr);
-      initAccordion();
-    
-      if (markerEle) {markerEle.scrollIntoView (true);}
-   }); // reader
-  }) // end then
-  .catch( function(error) {console.log (error); } );   
+  fetch(url).then (data => data.text())   // read the complete body (decoded as UTF-8), not only its first chunk
+  .then (txt => {
+    var arr = window.errorParser (txt, name);
+    window.errorFormatter (arr);
+    initAccordion();
+    formatOverleaf (txt);   // additional analysis with the Overleaf parser, in its own section
+    if (markerEle) {markerEle.scrollIntoView (true);}
+  })
+  .catch( function(error) {console.log (error); } );
 } // end function
 
 // function which fills in the source of the tex run into this page
@@ -141,19 +147,11 @@ function formatSrc (name) {
   srcLink.href = name;
 
   var srcContainer = document.getElementById ("srcContainer");
-  fetch( name ).then( function(data) {
-    // Here you get the data to modify as you please
-    
-    var reader = data.body.getReader();
-    reader.read().then ( res => { 
-      var txt = new TextDecoder("utf-8").decode(res.value);
-      // console.log (txt);
-      
+  fetch( name ).then (data => data.text())   // read the complete body (decoded as UTF-8), not only its first chunk
+  .then (txt => {
     let num = 1;
-    txt.split("\n").map( ele => {      
-      var cont;
+    txt.split("\n").forEach( ele => {   // one div per source line, prefixed with its line number
       var cont = document.createElement ("div");
-
       let lineNum = document.createElement ("span");
       lineNum.innerHTML = String(num++).padStart(4, '0') + ':&nbsp';
       var node = document.createTextNode (ele);
@@ -161,8 +159,86 @@ function formatSrc (name) {
       cont.appendChild (node);
       srcContainer.appendChild (cont);
     });
+  })
+  .catch( function(error) {console.log (error); } );
+}
+
+/**
+ * Analyzes the log with the Overleaf LaTeX log parser and fills the result into #olContainer.
+ * The parser is an ES module, so it is loaded by a dynamic import from this classic script.
+ * All log-derived text is inserted via textContent only, never parsed as HTML.
+ * @param {string} txt - The complete text of the LaTeX log.
+ * @returns {Promise<void>}
+ */
+async function formatOverleaf (txt) {
+  const olContainer = document.getElementById ("olContainer");
+  try {
+    const { default: LatexParser } = await import ("../../../extensions/Parsifal/js/latex-log-parser.js");   // path relative to this page, like the other scripts
+    const result = new LatexParser (txt, { ignoreDuplicates: true }).parse ();
+    if (VERBOSE) console.info ("Parsifal: texLog.html: Overleaf parser result: ", result);
+
+    // summary line with the counts per level
+    const summary = document.createElement ("div");
+    summary.textContent = result.errors.length + " error(s), " + result.warnings.length + " warning(s), " + result.typesetting.length + " typesetting issue(s); parsed in " + result.durationMs.toFixed (1) + " ms";
+    olContainer.appendChild (summary);
+
+    // one group per level; empty groups are skipped
+    [["Errors", result.errors], ["Warnings", result.warnings], ["Typesetting", result.typesetting]].forEach (([title, entries]) => {
+      if (entries.length === 0) { return; }
+      const h = document.createElement ("h3");
+      h.textContent = title + " (" + entries.length + ")";
+      olContainer.appendChild (h);
+      entries.forEach (entry => olContainer.appendChild (formatOverleafEntry (entry)));
     });
+
+    // tree of the files opened during the TeX run
+    if (result.files.length > 0) {
+      const h = document.createElement ("h3");
+      h.textContent = "Files";
+      olContainer.appendChild (h);
+      olContainer.appendChild (formatOverleafFiles (result.files));
+    }
+  } catch (e) {   // a failure here must not affect the other sections of the page
+    console.error ("Parsifal: texLog.html: Overleaf parser failed: ", e);
+    olContainer.textContent = "Overleaf parser failed: " + e;
+  }
+}
+
+/**
+ * Builds a collapsible element for one entry of the Overleaf parser.
+ * @param {Object} entry - A LatexLogEntry with level, file, line, message and optional content.
+ * @returns {HTMLElement} A details element; its summary shows location and message, the body the context lines.
+ */
+function formatOverleafEntry (entry) {
+  const det = document.createElement ("details");
+  det.className = entry.level;                                         // selects the border color
+  const sum = document.createElement ("summary");
+  const loc = document.createElement ("span");
+  loc.className = "olLoc";
+  loc.textContent = (entry.file || "?") + ":" + (entry.line ?? "?") + " ";
+  sum.appendChild (loc);
+  sum.appendChild (document.createTextNode (entry.message));
+  det.appendChild (sum);
+  const pre = document.createElement ("pre");                          // context lines for errors, raw text otherwise
+  pre.textContent = (entry.content && entry.content.trim ()) ? entry.content : entry.raw;
+  det.appendChild (pre);
+  return det;
+}
+
+/**
+ * Builds a nested list from the file tree of the Overleaf parser.
+ * @param {Array<{path: string, files: Array}>} files - The files on this level of the tree.
+ * @returns {HTMLUListElement} Nested ul representing the tree.
+ */
+function formatOverleafFiles (files) {
+  const ul = document.createElement ("ul");
+  files.forEach (f => {
+    const li = document.createElement ("li");
+    li.textContent = f.path;
+    if (f.files.length > 0) { li.appendChild (formatOverleafFiles (f.files)); }   // recurse into included files
+    ul.appendChild (li);
   });
+  return ul;
 }
 
 // accordion code

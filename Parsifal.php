@@ -52,7 +52,7 @@ class Parsifal {                                  // glue class of the extension
     $VERBOSE = false;
     if ($VERBOSE) {TeXProcessor::debugLog( "-------- Parsifal::onParserBeforeInternalParse ".$text.  " \n");}
 
-  // TODO: WHAT DOES THIS DO??? WHY ONLY for amsmath??
+    // VERTICAL ELEMENT PLACEMENT: 
     $text = preg_replace('/<\/amsmath></',                           '</amsmath><div class="parsifal" data-strut="immediate"></div><', $text);
     $text = preg_replace('/<\/amsmath>[ ]*\n</',                     '</amsmath><div class="parsifal" data-strut="newline"></div><', $text);
     $text = preg_replace('/<\/amsmath>[ ]*\n[ ]*\n[ ]*</',           '</amsmath><div class="parsifal" data-strut="empline"></div><', $text);

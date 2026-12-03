@@ -51,27 +51,8 @@ class Decorator {
     $softError = htmlspecialchars ($softError, ENT_QUOTES);
     $errPath   = htmlspecialchars ($errPath,   ENT_QUOTES);
 
-    // ERROR INFORMATION
-    if ($softError === "") {
 
-// For some strange reason this MUST not contain leading blanks or the Mediawiki postprocessor wraps this in <pre>...</pre> tags
-      $errorInjector = <<<HEAD
-<span class='logWrap'>
-<a href='$errPath' onclick='PRT.showAsWin(this);event.preventDefault();' title='Click for tex log in popup'>&#8689;</a>
-</span>
-HEAD;
-
-    }
-    else {
-
-// For some strange reason this MUST not contain leading blanks or the Mediawiki postprocessor wraps this in <pre>...</pre> tags
-      $errorInjector = <<<HEADER
-<span class='errorWrap'>
-<a href='$errPath' class='miniError' onclick='PRT.showAsIframe(this);event.preventDefault();'  title='Click for details in iframe' >$softError</a><br>
-<a href='$errPath' class='winError'  onclick='PRT.showAsWin(this);event.preventDefault();'     title='Click for details in popup' >&#8689;</a>
-</span>
-HEADER;
-    }
+  $errorLink = self::errorLink ($softError, $errPath);
 
     if ($this->height == 0) {$this->height=100;}  // emergency fix since this might happen sometimes and then we want some stuff to display so we get at least the link to the log file
     $aspect = $this->width / $this->height;
@@ -86,12 +67,46 @@ HEADER;
  //                     .( $annotations === null ? "" : "<div class='annoLayer'>".$annotations."</div>")
                         .( $annotations === null ? "" : "<svg width='100%' viewBox=\"0 0 $width $height\" style=\"position:absolute;top:0px;left:0px;aspect-ratio: $aspect;\" preserveAspectRatio='xMidYMid meet'>".$annotations."</svg>")
 //
-                      .$errorInjector
+                      .$errorLink
                       ."</div>"
       ."<script> PRT.patchParsifalEditLinks (document.currentScript);</script>"
     ;  
     return $this;
   }
+
+
+
+// formats error information text $softError and $errPath as link
+// This MUST not contain leading blanks or the Mediawiki postprocessor wraps this in <pre>...</pre> tags
+private static function errorLink ($softError, $errPath) {
+  $ret = "";
+    // ERROR INFORMATION
+    if ($softError === "") {
+      $ret = <<<HEAD
+<span class='logWrap'>
+<a href='$errPath' onclick='PRT.showAsWin(this);event.preventDefault();' title='Click for tex log in popup, at $errPath'>&#8689;</a>
+</span>
+HEAD;
+    }
+    else {
+      $ret = <<<HEADER
+<span class='errorWrap'>
+<a href='$errPath' class='miniError' onclick='PRT.showAsIframe(this);event.preventDefault();'  title='Click for details in iframe, at $errPath' >$softError</a><br>
+<a href='$errPath' class='winError'  onclick='PRT.showAsWin(this);event.preventDefault();'     title='Click for details in popup, at $errPath' >&#8689;</a>
+</span>
+HEADER;
+    }
+return $ret;
+}
+
+
+
+
+
+
+
+
+
 
 
 
@@ -142,6 +157,7 @@ HEADER;
       if ( array_key_exists ("b", $ar) )      { $style .= "border:1px solid gold;";            }     // add a border
       if ( array_key_exists ("br", $ar) )     { $style .= "border-radius:5px;";                }     // add a border radius
       if ( array_key_exists ("bs", $ar) )     { $style .= "box-shadow: 10px 10px lightgrey;";  }     // add a box shadow
+      if ( array_key_exists ("out", $ar) )     { $style .= "outline: 1px solid pink;";  }     // add an outline 
       if ( array_key_exists ("style", $ar) )  { $style .= htmlspecialchars ( Sanitizer::checkCss ($ar["style"]), ENT_QUOTES ); }  // add custom style for the img tag; from wikitext: neutralize dangerous CSS and prevent breaking out of the style attribute
   }
 

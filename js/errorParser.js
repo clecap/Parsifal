@@ -1,5 +1,38 @@
   
 
+/**
+ *   txt:    string containing the entire log file
+ *   name:   name of the cimpiled tex file, including the full filesystem patj on the server as it is used within LaTeX
+ *
+ *   ouput: an array of message objects as extracted from the log file
+
+       .fileName      file name of the file which is associated with the message
+       .lineNum       line number which is associated with the message
+       .packageName   name of the package producing the package warning or error if any, otherwise empty string
+       .className     name of the class producing the class warning or error if any, otherwise empty string
+
+ */
+
+/*
+TEX_ERROR
+LATEX_ERROR
+PACKAGE_ERROR
+CLASS_ERROR
+LATEX_WARNING
+PACKAGE_WARNING
+CLASS_WARNING
+LATEX_FONT_WARNING
+OVERFULL_HBOX
+OVERFULL_VBOX
+UNDERFULL_HBOX
+UNDERFULL_VBOX
+INFOMRATION_MESSAGE
+
+*/
+
+
+
+
 // input: <txt>    a string of LaTeX error messages using our specific formatting
 //        <name>   the name of the tex file including the full filesystem path on the server as it is used within LaTeX
 // output: an array of error information Objects
@@ -8,26 +41,25 @@
 //   .lineNum     line number of the error
 //   .offending   offending code found
 
-
-
-
-
 function errorParser (txt, name) {
   var idx;
-  var arr = [];
-  var pastMarker = false;
-  let lineNum = -1;        // the lineNum we currently have;  -1 indicates that we have identified NO lineNumber
+
+  var arr = [];               // building the return value array
+
+  var pastMarker = false;     // status: are we already past the ERROR_PARSER_START marker?
+  let lineNum    = -1;        // the lineNum we currently look at;  -1 indicates that we have identified NO lineNumber
 
 
   let obj = {};
-  obj.txt = [];       // array of individual text chunks    
+  obj.txt = [];                 // array of individual text chunks    
   obj.lineNum = -1;
-  arr.push (obj);      // top arr always is the thing we write into
+  arr.push (obj);               // top arr always is the thing we write into
   let top = arr[arr.length-1];  // get the last element written to the array
 
-  txt.split("\n").forEach ( ele => {                                     // split error messages into individual lines ele
+  txt.split("\n").forEach ( ele => {               // split error messages into individual lines called ele and iterate over them
+ 
     // detect the status 
-    if ( ele.indexOf (ERROR_PARSER_START) != -1 ) { pastMarker = true;  }  // line consists of the HERE_MARKER
+    if ( ele.indexOf (ERROR_PARSER_START) != -1 ) { pastMarker = true;  }  // we found an ERROR_PARSER_START line
 
     if ( ele.indexOf (ERROR_PARSER_END) != -1 )   { // we detected a switch past the error parser end marker    
       pastMarker = false; 
@@ -35,12 +67,11 @@ function errorParser (txt, name) {
       obj.txt = [ele];
       lineNum = -1;
       obj.lineNum = lineNum;
-      arr.push (obj);
+      arr.push ( {txt: [ele], lineNum} );
       top = arr[arr.length-1];
       return;  // do not register this line twice (here and below)
      }  // line consists of the HERE_MARKER
 
-    // find a line number
     //console.info ("SEEKING: " + name + ".tex:");
     // console.info ("IN: " + ele);
     if (pastMarker) {
@@ -62,8 +93,6 @@ function errorParser (txt, name) {
 
       const REG = /^l\.\d+\s+/;
       if ( REG.test (ele) ) {top.offending = ele}
-
-
     }
     }
     else {
@@ -135,7 +164,7 @@ function accFormatter (arr, skip) {
      `;
   });
 }
-
+   
 
 
 window.errorParser = errorParser;

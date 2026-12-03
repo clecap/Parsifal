@@ -218,7 +218,7 @@ const showAsIframe = (url) => {   // console.log (" show " + url + " as iframe i
   if (frame) {return;}  // already showing
   frame = document.createElement ("iframe");
   frame.src=url;
-  url.parentNode.style.display="none";
+  // url.parentNode.style.display="none"; // hide the link
   frame.id="errorIframe";
   frame.style = "position:fixed; top:10px; left:10px; width:800px; height:800px; overflow:scroll;background-color:white;";
   document.body.appendChild (frame);

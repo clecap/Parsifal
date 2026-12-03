@@ -105,6 +105,9 @@ EOD;
   $urlStuff  = "\\newcommand{\dref}[2]{ \\StrSubstitute{#1}{ }{_}[\\temp]\\href{".   $wgServer.$wgScriptPath . "/index.php?title="."\\temp}{#2}}";
   $urlStuff2 = "\\newcommand{\durl}[1]{ \\StrSubstitute{#1}{ }{_}[\\temp]\\href{".   $wgServer.$wgScriptPath . "/index.php?title="."\\temp}{#1}}";
 
+  $csQuotes = "\\usepackage{csquotes}";  // if using minted we must add csquotes after minted or we get a warning with the lineno feature - so we must not use it in the precompiled preamble 
+
+
   return $stuff . $urlStuff. $urlStuff2 . $optional . $addPreamble;
 }
 
@@ -142,28 +145,6 @@ private static function generateBeforeContentStuff ($ar, $tag, $insertedContent)
   // minipage is used to hold the page width stable. without it we also get some indentation artifacts with enumitem.
 
 
-/*
-//     Package fvextra Warning: csquotes should be loaded after fvextra
-
-// Package newfloat Info: Unsupported document class, or \@chapter
-(newfloat) was already redefined by another package.
-
-xelatex complains:   Error: Control sequence \not= already defined.
-
-Package unicode-math Warning: I'm going to overwrite the following commands
-(unicode-math) from the `mathtools' package:
-(unicode-math)
-(unicode-math) \dblcolon, \coloneqq, \Coloneqq, \eqqcolon.
-(unicode-math)
-(unicode-math)
-(unicode-math) Note that since I won't overwrite the other
-(unicode-math) colon-like commands, using them will lead to
-(unicode-math) inconsistencies.
-
-
-
-*/
-
 
 
 // TODO: ALSO: the connection between the tags and the compilation modes is not yet fully understood as shows the example of beamer
@@ -177,8 +158,7 @@ Package unicode-math Warning: I'm going to overwrite the following commands
 
 // package fontspec provides a unique interface to OpenType, TrueType, and AAT fonts. It only works in xelatex and lualatex, it does not work in pdflatex
 // package unicode-math prevents error "too many symbolfonts declared in xelatex. It only works in xelatex and lualatex, it does not work in pdflatex
-
-  //$setMonoFont = "\\setmonofont{FreeMono.otf}[BoldFont= FreeMonoBold.otf,ItalicFont=FreeMonoOblique.otf,BoldItalicFont=FreeMonoBoldOblique.otf]"; // WORKS, but does a font replacement and does not really look good
+  
 $setMonoFont ="\\setmonofont{FreeMono}";
 
     $stuff = "\\usepackage{fontspec}\\usepackage{unicode-math}".$setMonoFont."\\begin{document} ". $insertedContent."\\end{document}"; // TODO: only temporary test workaround

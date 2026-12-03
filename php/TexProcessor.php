@@ -181,10 +181,11 @@ public static function lazyRender ($in, $ar, $tag, $parser, $frame) {
   // set some file paths
   $annotationPath = constant("CACHE_PATH").$hash."_{$mode->value}_final_3.html";                                                   // the local php file path under which we should find the annotations in form of a (partial) html file  // TODO: hardcoded resolution is bad
   $finalImgPath   = constant("CACHE_PATH").$hash."_{$mode->value}_final_3.png";                                                    // TODO: cave hardcoded resolution is bad
-  $errorPath      = "$wgScriptPath/extensions/Parsifal/html/texLog.html?"."$wgServer$wgScriptPath".CACHE_URL.$hash."_{$mode->value}";
+  $errorPath      = "$wgScriptPath/extensions/Parsifal/html/texLog.html?"."$wgServer$wgScriptPath".CACHE_URL.$hash."_{$mode->value}";     // path to a full error formatting page
   $mrkFileName    = constant("CACHE_PATH") . $hash. "_{$mode->value}.mrk";
   $lockFileName   = "/var/lock/parsifal/$hash";                                                                                         // lock the hash, since multiple invocations may induce race conditions (we had that case) 
                                                                                                                                         // CAVE: must lock in /var/lock, since this is not on the mounted volume (where locks do not work) but natively in the container (where locks work)
+
 
   // lock the hash - throw if not possible
   $lockStream = fopen ($lockFileName, 'c' );                                                                           // create the lock file
@@ -279,8 +280,6 @@ public static function lazyRender ($in, $ar, $tag, $parser, $frame) {
         self::debugLog ("lazyRender: size found $width $height");
       }
 
-
-
       /** BUILD IMG TAG **/
       $naming = ( array_key_exists ("n", $ar) ? "data-name='".htmlspecialchars ($ar["n"], ENT_QUOTES)."' " : "");             // prepare a data-name attribute for the image
 
@@ -291,7 +290,7 @@ public static function lazyRender ($in, $ar, $tag, $parser, $frame) {
         $markingClass = "instance_".$ar["number-of-instance"];
       }
 
-      Decorator::addStyle ( $ar, $style );   // add additional attributes to the style $style, depending on the array
+      Decorator::addStyle ( $ar, $style );           // add additional attributes to the style $style, depending on the array
 
       $style .= "width:100%; vertical-align: baseline; display:none;\"";  // vertical-align:baseline: the page around the image flickers a bit when parsifal runtime makes them visible with showImage - this prevents it
 
@@ -662,7 +661,7 @@ private static function Tex2Pdf ($hash, TeXCompilationMode $mode, $note, $timeou
   
   if ($retval == 0)        { $ret="";}
   else if ($retval == 127) { $ret="System error. Code 127. Check logs or inform manufacturer.";}
-  else if ($retval == 1)   {
+  else if ($retval == 1)   { // tex processor had an error, which is somewhere in the log file
     self::debugLog ("Tex2Pdf: executor returned small error, retval=" .$retval."\n");
     $logfileContents = @file_get_contents ( $CACHE_PATH . $hash . $inFinal . ".log");      // log file of the current mode (was hardcoded to _pc_pdflatex)
     if ($logfileContents === false) {   // have no log file

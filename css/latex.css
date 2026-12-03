@@ -62,12 +62,13 @@ html #editHandles a::after {content: ' OFF';}
 .parsifalContainer {position:relative; left:0px;}
 
 
-/* vertical spacing */
+/* vertical spacing of tags which are following immediately after one another*/
 
-.immediate {margin-bottom:-0.25cm; }
+.immediate {margin-bottom:0.00cm; }
 .newline   {margin-bottom:0.00cm; }
 .empline   {margin-bottom:0.25cm; }
 .twoline   {margin-bottom:0.50cm; }
+
 /* script + p { line-height:0.2;} */
 
 script + p { margin-bottom:0.0cm !important; margin-top:0cm !important;}
