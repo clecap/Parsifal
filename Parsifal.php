@@ -198,7 +198,8 @@ public static function onOutputPageBeforeHTML( OutputPage &$out, &$text ) {
 
 /**
  *   Given the name of a precompilation template file, such as ParsifalTemplate/amsmath, obtain the tex core of this template file from such as MediaWiki:ParsifalTemplate/amsmath 
- *   and generate the precompiled format file
+ *   and generate the precompiled format file.
+ *   
  *
  */
 
