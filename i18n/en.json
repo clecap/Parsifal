@@ -9,6 +9,17 @@
   "prefs-parsifal":  "Parsifal",
   "parsifaldebug": "Parsifal: Debug",
   "parsifaldebug-legend": "Clear Op Cache",
-  "action-resetParsifal": "clean up intermediate files of the Parsifal subsystem"
+  "action-resetParsifal": "clean up intermediate files of the Parsifal subsystem",
+  "slot-name-parsifal": "Parsifal template hash",
+  "parsifal-hash-tooltip-current":  "$1 sha256: $2 (page was stored with the current template)",
+  "parsifal-hash-tooltip-outdated": "$1 sha256: $2 (page was stored with an older template; the template has changed since)",
+  "pageinfo-header-parsifal":       "Parsifal",
+  "parsifal-info-recorded":         "Hash of $1 recorded in this page",
+  "parsifal-info-current":          "Hash of the current $1",
+  "parsifal-info-state":            "Status",
+  "parsifal-info-state-none":       "No hash recorded; the page has not been saved since the hash recording was introduced",
+  "parsifal-info-state-current":    "Page was stored with the current template",
+  "parsifal-info-state-outdated":   "Page was stored with an older template",
+  "parsifal-info-nohash":           "(none)"
 
 }

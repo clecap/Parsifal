@@ -1,0 +1,4 @@
+/* page indicator showing the recorded Parsifal template hash, see php/ParsifalSlot.php */
+.parsifal-hash          { font-family: monospace; font-size: 85%; padding: 0 4px; border-radius: 3px; cursor: help; }   /* short hash, full hash in tooltip */
+.parsifal-hash-current  { color: #14866d; border: 1px solid #14866d; }   /* stored with the current template */
+.parsifal-hash-outdated { color: #d33;    border: 1px solid #d33;    }   /* stored with an older template */

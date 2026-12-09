@@ -11,14 +11,18 @@
                         "ParsifalReset":       "php/Reset.php",
                         "ParsifalFormat":      "php/Format.php",
                         "FullPageAction":      "php/FullPage.php",
-                        "ParsifalPreferences": "php/Preferences.php"
+                        "ParsifalPreferences": "php/Preferences.php",
+                        "ParsifalSlot":        "php/ParsifalSlot.php"
                        }, 
   "Hooks": {
-    "BeforePageDisplay":                 "Parsifal::onBeforePageDisplay",  
+    "BeforePageDisplay":                 ["Parsifal::onBeforePageDisplay", "ParsifalSlot::onBeforePageDisplay"],
+    "InfoAction":                        "ParsifalSlot::onInfoAction",
     "ParserFirstCallInit":               "Parsifal::onParserFirstCallInit",
     "ParserBeforeInternalParse":         "Parsifal::onParserBeforeInternalParse",
     "OutputPageBeforeHTML":              "Parsifal::onOutputPageBeforeHTML",
     "EditPage::attemptSave:after":       "Parsifal::afterAttemptSave",
+    "MediaWikiServices":                 "ParsifalSlot::onMediaWikiServices",
+    "PageSaveComplete":                  "ParsifalSlot::onPageSaveComplete",
     "SkinTemplateNavigation::Universal": "Parsifal::onSkinTemplateNavigation",
     "SkinEditSectionLinks":              "Parsifal::onSkinEditSectionLinks",
     "GetPreferences":                    "ParsifalPreferences::onGetPreferences",
@@ -31,6 +35,9 @@
         "styles":       ["css/latex.css"],
         "messages":     [],
         "dependencies": []
+    },
+    "ext.Parsifal.slot": {
+        "styles":       ["css/slot.css"]
     }
   },
   "ResourceFileModulePaths": {  
