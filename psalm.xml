@@ -17,7 +17,6 @@
   <!-- Parsifal's own PHP code -->
   <projectFiles>
     <directory name="php" />
-    <directory name="endpoints" />
     <directory name="config" />
     <file name="Parsifal.php" />
     <file name="Parsifal.alias.php" />
